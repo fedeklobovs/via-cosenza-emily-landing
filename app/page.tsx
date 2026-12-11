@@ -3,9 +3,23 @@
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
-import { ShoppingCart, Plus, Minus, MapPin, Clock } from "lucide-react"
+import { ShoppingCart, Plus, Minus, MapPin, Clock, Truck } from "lucide-react"
 import Image from "next/image"
-import { BANK_TRANSFER, INSTAGRAM_URL, TUCAN_URL, WHATSAPP_DISPLAY, WHATSAPP_NUMBER } from "@/lib/constants"
+import {
+  BANK_TRANSFER,
+  DELIVERY_COST,
+  DELIVERY_HOURS,
+  DELIVERY_ZONES,
+  INSTAGRAM_URL,
+  PICKUP_ADDRESS,
+  PICKUP_DAYS,
+  PICKUP_HOURS,
+  PICKUP_PHONE_DISPLAY,
+  TUCAN_URL,
+  WHATSAPP_DISPLAY,
+  WHATSAPP_NUMBER,
+  type DeliveryZone,
+} from "@/lib/constants"
 import { buildPedidoMessage, openWhatsApp, type OrderSummary } from "@/lib/whatsapp"
 
 type Category = "Edición de Fiestas"
@@ -23,76 +37,59 @@ interface Product {
 const products: Product[] = [
   {
     id: 1,
-    nombre: "Caja de tabletas",
+    nombre: "Degustación de Tabletas",
     categoria: "Edición de Fiestas",
     descripcion:
-      "Tableta de chocolate con leche, decorada a mano con diseños navideños: Grinch, bastón de caramelo y pino dorado.",
+      "Incluye 3 unidades de tabletas de chocolate bañadas de 155 gr cada una, decoradas con figuras de chocolate blanco coloreadas.\nSabores: crema de pistacho (Grinch), crema de almendras (Árbol de Navidad) y crema de yogur y frutilla (Bastón de azúcar).",
     precio: 45000,
     imagen: "/products/caja-tabletas.jpg",
   },
   {
     id: 2,
-    nombre: "Caja de alfajores",
+    nombre: "Degustación de Alfajores",
     categoria: "Edición de Fiestas",
     descripcion:
-      "Alfajores bañados en chocolate con leche, con relieves navideños: bochas, pino y copo de nieve.",
+      "Incluye seis unidades de alfajores, dos de cada sabor, decorados con figuras de chocolate blanco coloreadas.\nSabores: cacao, crema de chocolate y corazón de toffee / almendras, dulce de leche y corazón de frutos rojos / pistacho, crema de pistacho y corazón de cítricos.",
     precio: 29500,
     imagen: "/products/caja-alfajores.jpg",
   },
   {
     id: 3,
-    nombre: "Caja Grajeas - almendras bañadas",
+    nombre: "Almendras Chocolatosas",
     categoria: "Edición de Fiestas",
-    descripcion: "Almendras bañadas en chocolate blanco, con un toque crocante y color verde navideño.",
+    descripcion: "Almendras caramelizadas bañadas en chocolate blanco.",
     precio: 20000,
+    porciones: "120 gr",
     imagen: "/products/caja-grajeas.jpg",
   },
   {
     id: 4,
-    nombre: "Caja Pochoclos bañados",
+    nombre: "Pochocleras Chocolatosas",
     categoria: "Edición de Fiestas",
-    descripcion: "Pochoclos bañados en chocolate, con una capa crocante color rojo navideño.",
+    descripcion: "Pochoclos caramelizados bañados en chocolate con leche y chocolate blanco de colores.",
     precio: 9000,
     imagen: "/products/caja-pochoclos.jpg",
   },
 ]
 
-function getUpcomingPickupDays(count = 4) {
-  const days: { label: string; iso: string }[] = []
-  const today = new Date()
-
-  for (let i = 1; days.length < count && i < 21; i++) {
-    const date = new Date(today)
-    date.setDate(today.getDate() + i)
-    const dayOfWeek = date.getDay() // 0 = domingo ... 6 = sábado
-
-    // Martes a viernes
-    if (dayOfWeek >= 2 && dayOfWeek <= 5) {
-      const label = date.toLocaleDateString("es-AR", {
-        weekday: "long",
-        day: "numeric",
-        month: "long",
-      })
-      days.push({
-        label: label.charAt(0).toUpperCase() + label.slice(1),
-        iso: date.toISOString().slice(0, 10),
-      })
-    }
-  }
-
-  return days
-}
+type DeliveryMode = "retiro" | "envio"
+type ModalStep = "entrega" | "retiro-dia" | "envio-zona" | "envio-datos" | "pago-elegir" | "pago-transferencia"
 
 export default function ViaCosenzaLandingPage() {
   const [cart, setCart] = useState<Map<number, number>>(new Map())
   const [showCart, setShowCart] = useState(false)
-  const [showPickupModal, setShowPickupModal] = useState(false)
-  const [showPaymentModal, setShowPaymentModal] = useState(false)
-  const [paymentView, setPaymentView] = useState<"choose" | "transfer">("choose")
+
+  const [modalOpen, setModalOpen] = useState(false)
+  const [modalStep, setModalStep] = useState<ModalStep>("entrega")
+  const [deliveryMode, setDeliveryMode] = useState<DeliveryMode | null>(null)
   const [selectedDay, setSelectedDay] = useState<{ label: string; iso: string } | null>(null)
+  const [selectedZone, setSelectedZone] = useState<DeliveryZone | null>(null)
+  const [direccion, setDireccion] = useState("")
+  const [telefono, setTelefono] = useState("")
+  const [formError, setFormError] = useState<string | null>(null)
+
   const [mpLoading, setMpLoading] = useState(false)
   const [mpError, setMpError] = useState<string | null>(null)
-  const pickupDays = getUpcomingPickupDays()
 
   const addToCart = (productId: number) => {
     setCart((prev) => {
@@ -129,7 +126,7 @@ export default function ViaCosenzaLandingPage() {
 
   const getTotalItems = () => Array.from(cart.values()).reduce((sum, qty) => sum + qty, 0)
 
-  const getTotalPrice = () => {
+  const getSubtotal = () => {
     let total = 0
     cart.forEach((qty, productId) => {
       const product = products.find((p) => p.id === productId)
@@ -138,7 +135,10 @@ export default function ViaCosenzaLandingPage() {
     return total
   }
 
-  const openPickupModal = () => {
+  const getDeliveryFee = () => (deliveryMode === "envio" ? DELIVERY_COST : 0)
+  const getGrandTotal = () => getSubtotal() + getDeliveryFee()
+
+  const openEntregaModal = () => {
     if (typeof window !== "undefined" && (window as any).fbq) {
       const cartItems = Array.from(cart.entries())
         .map(([id, qty]) => {
@@ -151,14 +151,64 @@ export default function ViaCosenzaLandingPage() {
         content_ids: cartItems.map((item: any) => item.id),
         contents: cartItems,
         num_items: getTotalItems(),
-        value: getTotalPrice(),
+        value: getSubtotal(),
         currency: "ARS",
       })
     }
-    setShowPickupModal(true)
+    setDeliveryMode(null)
+    setSelectedDay(null)
+    setSelectedZone(null)
+    setDireccion("")
+    setTelefono("")
+    setFormError(null)
+    setMpError(null)
+    setModalStep("entrega")
+    setModalOpen(true)
   }
 
-  const buildOrder = (day: { label: string; iso: string }): OrderSummary => {
+  const closeModal = () => {
+    setModalOpen(false)
+    setModalStep("entrega")
+    setDeliveryMode(null)
+    setSelectedDay(null)
+    setSelectedZone(null)
+    setDireccion("")
+    setTelefono("")
+    setFormError(null)
+    setMpError(null)
+  }
+
+  const chooseRetiro = () => {
+    setDeliveryMode("retiro")
+    setModalStep("retiro-dia")
+  }
+
+  const chooseEnvio = () => {
+    setDeliveryMode("envio")
+    setModalStep("envio-zona")
+  }
+
+  const selectPickupDay = (day: { label: string; iso: string }) => {
+    setSelectedDay(day)
+    setModalStep("pago-elegir")
+  }
+
+  const selectZone = (zone: DeliveryZone) => {
+    setSelectedZone(zone)
+    setSelectedDay({ label: zone.diaLabel, iso: zone.iso })
+    setModalStep("envio-datos")
+  }
+
+  const confirmEnvioDatos = () => {
+    if (!direccion.trim() || !telefono.trim()) {
+      setFormError("Completá la dirección y el teléfono para continuar.")
+      return
+    }
+    setFormError(null)
+    setModalStep("pago-elegir")
+  }
+
+  const buildOrder = (): OrderSummary => {
     const items = Array.from(cart.entries())
       .map(([productId, qty]) => {
         const product = products.find((p) => p.id === productId)
@@ -166,42 +216,41 @@ export default function ViaCosenzaLandingPage() {
       })
       .filter((item): item is { nombre: string; cantidad: number; precio: number } => item !== null)
 
-    return { items, total: getTotalPrice(), dayLabel: day.label }
-  }
-
-  const selectPickupDay = (day: { label: string; iso: string }) => {
-    setSelectedDay(day)
-    setShowPickupModal(false)
-    setPaymentView("choose")
-    setMpError(null)
-    setShowPaymentModal(true)
-  }
-
-  const closePaymentModal = () => {
-    setShowPaymentModal(false)
-    setPaymentView("choose")
-    setMpError(null)
+    return {
+      items,
+      subtotal: getSubtotal(),
+      deliveryFee: getDeliveryFee(),
+      total: getGrandTotal(),
+      modo: deliveryMode === "envio" ? "envio" : "retiro",
+      dayLabel: selectedDay?.label ?? "",
+      zona: selectedZone?.zona,
+      direccion: deliveryMode === "envio" ? direccion.trim() : undefined,
+      telefono: deliveryMode === "envio" ? telefono.trim() : undefined,
+    }
   }
 
   const handleMercadoPago = async () => {
-    if (!selectedDay) return
+    if (!selectedDay || !deliveryMode) return
     setMpLoading(true)
     setMpError(null)
 
-    const order = buildOrder(selectedDay)
+    const order = buildOrder()
     sessionStorage.setItem("pendingOrder", JSON.stringify(order))
+
+    const items = order.items.map((item) => ({
+      title: item.nombre,
+      quantity: item.cantidad,
+      unit_price: item.precio,
+    }))
+    if (order.deliveryFee > 0) {
+      items.push({ title: "Envío a domicilio", quantity: 1, unit_price: order.deliveryFee })
+    }
 
     try {
       const res = await fetch("/api/mercadopago/preference", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          items: order.items.map((item) => ({
-            title: item.nombre,
-            quantity: item.cantidad,
-            unit_price: item.precio,
-          })),
-        }),
+        body: JSON.stringify({ items }),
       })
 
       const data = await res.json()
@@ -217,11 +266,11 @@ export default function ViaCosenzaLandingPage() {
   }
 
   const handleTransferContinue = () => {
-    if (!selectedDay) return
-    const order = buildOrder(selectedDay)
+    if (!selectedDay || !deliveryMode) return
+    const order = buildOrder()
     const message = buildPedidoMessage(order, { metodoPago: "Transferencia bancaria" })
     openWhatsApp(message)
-    closePaymentModal()
+    closeModal()
   }
 
   return (
@@ -264,11 +313,12 @@ export default function ViaCosenzaLandingPage() {
             </h1>
             <p className="text-[#21362C] font-body leading-relaxed text-lg mb-6">
               Una colaboración dulce entre Vía Cosenza y Emily Amandio para celebrar la Navidad: chocolates,
-              alfajores y grajeas hechos con cariño, para compartir en familia. 🎄
+              alfajores y almendras hechos con cariño, para compartir en familia. 🎄
             </p>
-            <p className="text-[#5E7361] font-body text-sm uppercase tracking-wide font-bold">
-              Retiro coordinado por WhatsApp en Belgrano, CABA
-            </p>
+            <div className="text-[#5E7361] font-body text-sm uppercase tracking-wide font-bold space-y-1">
+              <p>• Retiro por Belgrano (días y rango horario, es sin coordinación)</p>
+              <p>• Envíos en CABA coordinando por WhatsApp</p>
+            </div>
           </div>
         </div>
       </div>
@@ -296,7 +346,12 @@ export default function ViaCosenzaLandingPage() {
                     <h3 className="text-base font-heading font-bold text-[#5E7361] uppercase tracking-wide mb-2 leading-tight">
                       {product.nombre}
                     </h3>
-                    <p className="text-sm text-[#21362C] font-body mb-2 leading-relaxed">{product.descripcion}</p>
+                    <p className="text-sm text-[#21362C] font-body mb-2 leading-relaxed whitespace-pre-line">
+                      {product.descripcion}
+                    </p>
+                    {product.porciones && (
+                      <p className="text-xs text-[#21362C]/70 font-body mb-2">{product.porciones}</p>
+                    )}
                     <span className="text-xl font-heading font-bold text-[#5E7361] uppercase block mt-3">
                       ${product.precio.toLocaleString("es-AR")}
                     </span>
@@ -396,12 +451,15 @@ export default function ViaCosenzaLandingPage() {
                 <div className="flex justify-between items-center">
                   <span className="text-lg font-heading font-bold text-[#21362C] uppercase">Total:</span>
                   <span className="text-2xl font-heading font-bold text-[#5E7361]">
-                    ${getTotalPrice().toLocaleString("es-AR")}
+                    ${getSubtotal().toLocaleString("es-AR")}
                   </span>
                 </div>
+                <p className="text-xs text-[#21362C]/60 font-body mt-1">
+                  El envío a domicilio (si lo elegís) suma ${DELIVERY_COST.toLocaleString("es-AR")} aparte.
+                </p>
               </div>
               <Button
-                onClick={openPickupModal}
+                onClick={openEntregaModal}
                 className="w-full bg-[#5E7361] text-white hover:bg-[#5E7361]/90 uppercase font-heading font-bold py-6"
               >
                 Hacer el pedido
@@ -411,64 +469,173 @@ export default function ViaCosenzaLandingPage() {
         </div>
       )}
 
-      {/* Modal: selección de día de retiro (obligatorio) */}
-      {showPickupModal && (
+      {/* Modal de checkout: entrega -> día/zona -> (datos envío) -> pago */}
+      {modalOpen && (
         <div className="fixed inset-0 bg-black/50 z-[60] flex items-center justify-center p-4">
-          <Card className="w-full max-w-md border-[#5E7361]">
+          <Card className="w-full max-w-md border-[#5E7361] max-h-[90vh] overflow-y-auto">
             <CardContent className="p-6">
               <div className="flex justify-end mb-2">
-                <Button
-                  onClick={() => setShowPickupModal(false)}
-                  variant="ghost"
-                  size="sm"
-                  className="text-[#21362C]"
-                >
-                  ✕
-                </Button>
-              </div>
-              <h3 className="text-2xl font-heading font-bold text-[#5E7361] text-center mb-2">
-                ¿Qué día retirás?
-              </h3>
-              <div className="flex flex-col items-center gap-1 mb-6 text-[#21362C] font-body text-sm">
-                <span className="flex items-center gap-1">
-                  <MapPin className="w-4 h-4" /> Punto de Retiro Belgrano, CABA
-                </span>
-                <span className="flex items-center gap-1">
-                  <Clock className="w-4 h-4" /> Martes a viernes de 17 a 20 hs
-                </span>
-              </div>
-              <div className="space-y-3">
-                {pickupDays.map((day) => (
-                  <Button
-                    key={day.iso}
-                    onClick={() => selectPickupDay(day)}
-                    className="w-full bg-[#5E7361] text-white hover:bg-[#5E7361]/90 font-heading font-bold py-6 capitalize"
-                  >
-                    {day.label}
-                  </Button>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-      )}
-
-      {/* Modal: método de pago */}
-      {showPaymentModal && selectedDay && (
-        <div className="fixed inset-0 bg-black/50 z-[60] flex items-center justify-center p-4">
-          <Card className="w-full max-w-md border-[#5E7361]">
-            <CardContent className="p-6">
-              <div className="flex justify-end mb-2">
-                <Button onClick={closePaymentModal} variant="ghost" size="sm" className="text-[#21362C]">
+                <Button onClick={closeModal} variant="ghost" size="sm" className="text-[#21362C]">
                   ✕
                 </Button>
               </div>
 
-              {paymentView === "choose" ? (
+              {modalStep === "entrega" && (
+                <>
+                  <h3 className="text-2xl font-heading font-bold text-[#5E7361] text-center mb-6">
+                    ¿Cómo querés recibir tu pedido?
+                  </h3>
+                  <div className="space-y-3">
+                    <Button
+                      onClick={chooseRetiro}
+                      className="w-full bg-[#5E7361] text-white hover:bg-[#5E7361]/90 font-heading font-bold py-6 flex items-center justify-center gap-2"
+                    >
+                      <MapPin className="w-4 h-4" /> Retiro en Belgrano
+                    </Button>
+                    <Button
+                      onClick={chooseEnvio}
+                      className="w-full bg-[#5E7361] text-white hover:bg-[#5E7361]/90 font-heading font-bold py-6 flex items-center justify-center gap-2"
+                    >
+                      <Truck className="w-4 h-4" /> Envío a domicilio (CABA)
+                    </Button>
+                    <p className="text-center text-xs text-[#21362C]/60 font-body pt-1">
+                      El envío tiene un costo fijo de ${DELIVERY_COST.toLocaleString("es-AR")}.
+                    </p>
+                  </div>
+                </>
+              )}
+
+              {modalStep === "retiro-dia" && (
+                <>
+                  <h3 className="text-2xl font-heading font-bold text-[#5E7361] text-center mb-2">
+                    ¿Qué día retirás?
+                  </h3>
+                  <div className="flex flex-col items-center gap-1 mb-6 text-[#21362C] font-body text-sm">
+                    <span className="flex items-center gap-1">
+                      <MapPin className="w-4 h-4" /> {PICKUP_ADDRESS}
+                    </span>
+                    <span className="flex items-center gap-1">
+                      <Clock className="w-4 h-4" /> {PICKUP_HOURS}
+                    </span>
+                    <span className="text-xs text-[#21362C]/70 mt-1">
+                      Al llegar, avisanos al celular: {PICKUP_PHONE_DISPLAY}
+                    </span>
+                  </div>
+                  <div className="space-y-3">
+                    {PICKUP_DAYS.map((day) => (
+                      <Button
+                        key={day.iso}
+                        onClick={() => selectPickupDay(day)}
+                        className="w-full bg-[#5E7361] text-white hover:bg-[#5E7361]/90 font-heading font-bold py-6"
+                      >
+                        {day.label}
+                      </Button>
+                    ))}
+                    <Button
+                      onClick={() => setModalStep("entrega")}
+                      variant="outline"
+                      className="w-full border-[#5E7361] text-[#5E7361] hover:bg-[#5E7361]/10 font-heading font-bold"
+                    >
+                      Volver
+                    </Button>
+                  </div>
+                </>
+              )}
+
+              {modalStep === "envio-zona" && (
+                <>
+                  <h3 className="text-2xl font-heading font-bold text-[#5E7361] text-center mb-2">
+                    Elegí tu zona de envío
+                  </h3>
+                  <p className="text-center text-xs text-[#21362C]/70 font-body mb-6 flex items-center justify-center gap-1">
+                    <Clock className="w-4 h-4" /> Horario de entrega: {DELIVERY_HOURS}
+                  </p>
+                  <div className="space-y-4">
+                    {DELIVERY_ZONES.map((zone) => (
+                      <button
+                        key={zone.zona}
+                        onClick={() => selectZone(zone)}
+                        className="w-full text-left rounded-lg border border-[#5E7361]/30 p-4 hover:bg-[#5E7361]/5 transition-colors"
+                      >
+                        <p className="font-heading font-bold text-[#5E7361] uppercase text-sm">
+                          Zona {zone.zona} — {zone.diaLabel}
+                        </p>
+                        <p className="text-xs text-[#21362C]/80 font-body mt-1 leading-relaxed">
+                          {zone.barrios.join(", ")}
+                        </p>
+                      </button>
+                    ))}
+                    <Button
+                      onClick={() => setModalStep("entrega")}
+                      variant="outline"
+                      className="w-full border-[#5E7361] text-[#5E7361] hover:bg-[#5E7361]/10 font-heading font-bold"
+                    >
+                      Volver
+                    </Button>
+                  </div>
+                </>
+              )}
+
+              {modalStep === "envio-datos" && selectedZone && (
+                <>
+                  <h3 className="text-2xl font-heading font-bold text-[#5E7361] text-center mb-2">
+                    Datos de entrega
+                  </h3>
+                  <p className="text-center text-xs text-[#21362C]/70 font-body mb-6">
+                    Zona {selectedZone.zona} — {selectedZone.diaLabel} — {DELIVERY_HOURS}
+                  </p>
+                  <div className="space-y-4">
+                    <div>
+                      <label className="block text-xs font-bold text-[#21362C] font-body mb-1">Dirección</label>
+                      <input
+                        type="text"
+                        value={direccion}
+                        onChange={(e) => setDireccion(e.target.value)}
+                        placeholder="Calle, número, piso/depto"
+                        className="w-full rounded-md border border-[#5E7361]/40 px-3 py-2 text-sm font-body text-[#21362C] focus:outline-none focus:ring-2 focus:ring-[#5E7361]/40"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-[#21362C] font-body mb-1">Teléfono</label>
+                      <input
+                        type="tel"
+                        value={telefono}
+                        onChange={(e) => setTelefono(e.target.value)}
+                        placeholder="11 1234-5678"
+                        className="w-full rounded-md border border-[#5E7361]/40 px-3 py-2 text-sm font-body text-[#21362C] focus:outline-none focus:ring-2 focus:ring-[#5E7361]/40"
+                      />
+                    </div>
+                    {formError && <p className="text-red-600 text-sm font-body">{formError}</p>}
+                    <Button
+                      onClick={confirmEnvioDatos}
+                      className="w-full bg-[#5E7361] text-white hover:bg-[#5E7361]/90 font-heading font-bold py-6"
+                    >
+                      Continuar
+                    </Button>
+                    <Button
+                      onClick={() => setModalStep("envio-zona")}
+                      variant="outline"
+                      className="w-full border-[#5E7361] text-[#5E7361] hover:bg-[#5E7361]/10 font-heading font-bold"
+                    >
+                      Volver
+                    </Button>
+                  </div>
+                </>
+              )}
+
+              {modalStep === "pago-elegir" && selectedDay && (
                 <>
                   <h3 className="text-2xl font-heading font-bold text-[#5E7361] text-center mb-2">¿Cómo pagás?</h3>
-                  <p className="text-center text-sm text-[#21362C] font-body mb-6 capitalize">
-                    Retirás el {selectedDay.label.toLowerCase()} en Belgrano, CABA
+                  <p className="text-center text-sm text-[#21362C] font-body mb-2">
+                    {deliveryMode === "retiro" ? "Retirás" : "Te llega"} el {selectedDay.label.toLowerCase()}
+                  </p>
+                  <p className="text-center text-sm font-bold text-[#5E7361] font-body mb-6">
+                    Total: ${getGrandTotal().toLocaleString("es-AR")}
+                    {getDeliveryFee() > 0 && (
+                      <span className="block text-xs font-normal text-[#21362C]/60">
+                        (incluye ${DELIVERY_COST.toLocaleString("es-AR")} de envío)
+                      </span>
+                    )}
                   </p>
                   {mpError && <p className="text-red-600 text-sm text-center mb-4 font-body">{mpError}</p>}
                   <div className="space-y-3">
@@ -480,7 +647,7 @@ export default function ViaCosenzaLandingPage() {
                       {mpLoading ? "Conectando con Mercado Pago..." : "Pagar con Mercado Pago"}
                     </Button>
                     <Button
-                      onClick={() => setPaymentView("transfer")}
+                      onClick={() => setModalStep("pago-transferencia")}
                       disabled={mpLoading}
                       className="w-full bg-[#5E7361] text-white hover:bg-[#5E7361]/90 font-heading font-bold py-6"
                     >
@@ -488,7 +655,9 @@ export default function ViaCosenzaLandingPage() {
                     </Button>
                   </div>
                 </>
-              ) : (
+              )}
+
+              {modalStep === "pago-transferencia" && (
                 <>
                   <h3 className="text-2xl font-heading font-bold text-[#5E7361] text-center mb-4">
                     Transferencia bancaria
@@ -502,7 +671,7 @@ export default function ViaCosenzaLandingPage() {
                     </p>
                   </div>
                   <p className="text-sm text-[#21362C] font-body mb-6">
-                    Hacé la transferencia por ${getTotalPrice().toLocaleString("es-AR")} y adjuntá el comprobante en
+                    Hacé la transferencia por ${getGrandTotal().toLocaleString("es-AR")} y adjuntá el comprobante en
                     el chat de WhatsApp que se abre a continuación.
                   </p>
                   <div className="space-y-3">
@@ -513,7 +682,7 @@ export default function ViaCosenzaLandingPage() {
                       Continuar a WhatsApp
                     </Button>
                     <Button
-                      onClick={() => setPaymentView("choose")}
+                      onClick={() => setModalStep("pago-elegir")}
                       variant="outline"
                       className="w-full border-[#5E7361] text-[#5E7361] hover:bg-[#5E7361]/10 font-heading font-bold"
                     >
@@ -529,34 +698,54 @@ export default function ViaCosenzaLandingPage() {
 
       <footer className="bg-[#21362C] text-white py-12 mt-4">
         <div className="container mx-auto px-4">
-          <div className="max-w-3xl mx-auto text-center">
+          <div className="max-w-4xl mx-auto text-center">
             <span className="font-heading italic text-2xl text-[#D99A1E]">Vía Cosenza</span>
             <span className="flex items-center justify-center gap-1.5 font-body text-xs tracking-[0.2em] uppercase text-white/80 mb-6">
               <Image src="/icon-leaf-cream.png" alt="" width={14} height={15} className="opacity-90" />
               by Emily Amandio
             </span>
-            <p className="text-white/90 font-body text-sm mb-8">
+            <p className="text-white/90 font-body text-sm mb-10">
               Instagram:{" "}
               <a href={INSTAGRAM_URL} target="_blank" rel="noopener noreferrer" className="hover:underline">
                 @viacosenza
               </a>
             </p>
-            <div className="font-body text-sm space-y-2">
-              <h4 className="font-heading font-bold uppercase mb-1 text-base">Punto de Retiro Belgrano (CABA)</h4>
-              <p>Martes a viernes de 17 a 20 hs</p>
-              <p>
-                Coordiná tu retiro por WhatsApp:{" "}
-                <a href={`https://wa.me/${WHATSAPP_NUMBER}`} className="hover:underline">
-                  {WHATSAPP_DISPLAY}
-                </a>
-              </p>
-              <p className="pt-4 text-white/70">
-                ¿Sos de otro barrio?{" "}
-                <a href={TUCAN_URL} target="_blank" rel="noopener noreferrer" className="hover:underline text-[#D99A1E]">
-                  Pedí en tu local de Vía Cosenza
-                </a>
-              </p>
+            <div className="grid sm:grid-cols-2 gap-8 text-left font-body text-sm">
+              <div className="space-y-2">
+                <h4 className="font-heading font-bold uppercase mb-1 text-base">Retiro: Belgrano (CABA)</h4>
+                <p>{PICKUP_ADDRESS}</p>
+                <p>Miércoles 16 al sábado 19 de diciembre</p>
+                <p>{PICKUP_HOURS}</p>
+                <p>Al llegar, avisá por celular al {PICKUP_PHONE_DISPLAY}</p>
+                <p className="pt-2">
+                  Coordiná tu retiro por WhatsApp:{" "}
+                  <a href={`https://wa.me/${WHATSAPP_NUMBER}`} className="hover:underline">
+                    {WHATSAPP_DISPLAY}
+                  </a>
+                </p>
+              </div>
+              <div className="space-y-2">
+                <h4 className="font-heading font-bold uppercase mb-1 text-base">Envíos en CABA</h4>
+                <p>Costo fijo: ${DELIVERY_COST.toLocaleString("es-AR")}</p>
+                <p>Horario: {DELIVERY_HOURS}</p>
+                <ul className="space-y-1 pt-1">
+                  {DELIVERY_ZONES.map((zone) => (
+                    <li key={zone.zona} className="text-white/80">
+                      <span className="font-bold text-white">
+                        Zona {zone.zona} — {zone.diaLabel}:
+                      </span>{" "}
+                      {zone.barrios.join(", ")}
+                    </li>
+                  ))}
+                </ul>
+              </div>
             </div>
+            <p className="pt-8 text-white/70 font-body text-sm">
+              ¿Sos de otro barrio o preferís ir al local?{" "}
+              <a href={TUCAN_URL} target="_blank" rel="noopener noreferrer" className="hover:underline text-[#D99A1E]">
+                Pedí en tu local de Vía Cosenza
+              </a>
+            </p>
           </div>
         </div>
       </footer>

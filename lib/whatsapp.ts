@@ -1,4 +1,10 @@
-import { WHATSAPP_NUMBER } from "@/lib/constants"
+import {
+  DELIVERY_HOURS,
+  PICKUP_ADDRESS,
+  PICKUP_HOURS,
+  PICKUP_PHONE_DISPLAY,
+  WHATSAPP_NUMBER,
+} from "@/lib/constants"
 
 export interface OrderItem {
   nombre: string
@@ -8,8 +14,14 @@ export interface OrderItem {
 
 export interface OrderSummary {
   items: OrderItem[]
+  subtotal: number
+  deliveryFee: number
   total: number
+  modo: "retiro" | "envio"
   dayLabel: string
+  zona?: number
+  direccion?: string
+  telefono?: string
 }
 
 type MetodoPago = "Mercado Pago" | "Transferencia bancaria"
@@ -25,10 +37,27 @@ export function buildPedidoMessage(
     message += `${item.nombre} x${item.cantidad} - $${(item.precio * item.cantidad).toLocaleString("es-AR")}\n`
   })
 
-  message += `\n*Total: $${order.total.toLocaleString("es-AR")}*\n\n`
-  message += `Retiro: Punto de Retiro Belgrano (CABA)\n`
-  message += `Día de retiro: ${order.dayLabel}\n`
-  message += `Horario: Martes a viernes de 17 a 20 hs\n\n`
+  message += "\n"
+  if (order.deliveryFee > 0) {
+    message += `Subtotal: $${order.subtotal.toLocaleString("es-AR")}\n`
+    message += `Envío: $${order.deliveryFee.toLocaleString("es-AR")}\n`
+  }
+  message += `*Total: $${order.total.toLocaleString("es-AR")}*\n\n`
+
+  if (order.modo === "retiro") {
+    message += `Retiro: Punto de Retiro Belgrano (CABA)\n`
+    message += `Dirección: ${PICKUP_ADDRESS}\n`
+    message += `Día de retiro: ${order.dayLabel}\n`
+    message += `Horario: ${PICKUP_HOURS}\n`
+    message += `Al llegar, avisar por celular al ${PICKUP_PHONE_DISPLAY}\n\n`
+  } else {
+    message += `Envío a domicilio (Zona ${order.zona ?? "-"})\n`
+    message += `Dirección: ${order.direccion ?? "-"}\n`
+    message += `Teléfono: ${order.telefono ?? "-"}\n`
+    message += `Día de entrega: ${order.dayLabel}\n`
+    message += `Horario: ${DELIVERY_HOURS}\n\n`
+  }
+
   message += `Método de pago: ${opts.metodoPago}\n`
 
   if (opts.metodoPago === "Mercado Pago") {
