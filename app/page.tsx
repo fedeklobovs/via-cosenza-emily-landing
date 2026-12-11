@@ -278,11 +278,14 @@ export default function ViaCosenzaLandingPage() {
       {/* Header */}
       <header className="bg-[#5E7361] py-6">
         <div className="container mx-auto px-4 flex flex-col items-center">
-          <span className="font-heading italic text-3xl md:text-4xl text-[#D99A1E] leading-none">Vía Cosenza</span>
-          <span className="font-body text-xs md:text-sm tracking-[0.2em] uppercase text-[#F2F1EF]/90 mt-1 flex items-center gap-1.5">
-            <Image src="/icon-leaf-cream.png" alt="" width={14} height={15} className="opacity-90" />
-            by Emily Amandio
-          </span>
+          <Image
+            src="/logo-viacosenza-emily-cream.png"
+            alt="Vía Cosenza by Emily Amandio"
+            width={752}
+            height={191}
+            className="h-14 md:h-16 w-auto"
+            priority
+          />
         </div>
       </header>
 
@@ -699,11 +702,13 @@ export default function ViaCosenzaLandingPage() {
       <footer className="bg-[#21362C] text-white py-12 mt-4">
         <div className="container mx-auto px-4">
           <div className="max-w-4xl mx-auto text-center">
-            <span className="font-heading italic text-2xl text-[#D99A1E]">Vía Cosenza</span>
-            <span className="flex items-center justify-center gap-1.5 font-body text-xs tracking-[0.2em] uppercase text-white/80 mb-6">
-              <Image src="/icon-leaf-cream.png" alt="" width={14} height={15} className="opacity-90" />
-              by Emily Amandio
-            </span>
+            <Image
+              src="/logo-viacosenza-emily-cream.png"
+              alt="Vía Cosenza by Emily Amandio"
+              width={752}
+              height={191}
+              className="h-12 w-auto mx-auto mb-6"
+            />
             <p className="text-white/90 font-body text-sm mb-10">
               Instagram:{" "}
               <a href={INSTAGRAM_URL} target="_blank" rel="noopener noreferrer" className="hover:underline">
