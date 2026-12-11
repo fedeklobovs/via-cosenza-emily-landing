@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { ShoppingCart, Plus, Minus, MapPin, Clock } from "lucide-react"
 import Image from "next/image"
+import { BANK_TRANSFER, INSTAGRAM_URL, TUCAN_URL, WHATSAPP_DISPLAY, WHATSAPP_NUMBER } from "@/lib/constants"
+import { buildPedidoMessage, openWhatsApp, type OrderSummary } from "@/lib/whatsapp"
 
 type Category = "Edición de Fiestas"
 
@@ -55,11 +57,6 @@ const products: Product[] = [
   },
 ]
 
-const WHATSAPP_NUMBER = "5491161906895"
-const WHATSAPP_DISPLAY = "+54 9 11 6190-6895"
-const TUCAN_URL = "https://pedir.tucan.la/menu/ViaCosenza"
-const INSTAGRAM_URL = "https://www.instagram.com/viacosenza/"
-
 function getUpcomingPickupDays(count = 4) {
   const days: { label: string; iso: string }[] = []
   const today = new Date()
@@ -90,6 +87,11 @@ export default function ViaCosenzaLandingPage() {
   const [cart, setCart] = useState<Map<number, number>>(new Map())
   const [showCart, setShowCart] = useState(false)
   const [showPickupModal, setShowPickupModal] = useState(false)
+  const [showPaymentModal, setShowPaymentModal] = useState(false)
+  const [paymentView, setPaymentView] = useState<"choose" | "transfer">("choose")
+  const [selectedDay, setSelectedDay] = useState<{ label: string; iso: string } | null>(null)
+  const [mpLoading, setMpLoading] = useState(false)
+  const [mpError, setMpError] = useState<string | null>(null)
   const pickupDays = getUpcomingPickupDays()
 
   const addToCart = (productId: number) => {
@@ -156,35 +158,70 @@ export default function ViaCosenzaLandingPage() {
     setShowPickupModal(true)
   }
 
-  const confirmPickupDay = (day: { label: string; iso: string }) => {
-    let message = "Hola! Quiero hacer un pedido de la Edición de Fiestas Vía Cosenza x Emily Amandio:\n\n"
+  const buildOrder = (day: { label: string; iso: string }): OrderSummary => {
+    const items = Array.from(cart.entries())
+      .map(([productId, qty]) => {
+        const product = products.find((p) => p.id === productId)
+        return product ? { nombre: product.nombre, cantidad: qty, precio: product.precio } : null
+      })
+      .filter((item): item is { nombre: string; cantidad: number; precio: number } => item !== null)
 
-    cart.forEach((qty, productId) => {
-      const product = products.find((p) => p.id === productId)
-      if (product) {
-        message += `${product.nombre} x${qty} - $${(product.precio * qty).toLocaleString("es-AR")}\n`
-      }
-    })
+    return { items, total: getTotalPrice(), dayLabel: day.label }
+  }
 
-    message += `\n*Total: $${getTotalPrice().toLocaleString("es-AR")}*\n\n`
-    message += `Retiro: Punto de Retiro Belgrano (CABA)\n`
-    message += `Día de retiro: ${day.label}\n`
-    message += `Horario: Martes a viernes de 17 a 20 hs\n\n`
-    message += `¿Podemos coordinar el pago y el retiro?`
-
-    const encodedMessage = encodeURIComponent(message)
-    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent)
-    const whatsappUrl = isIOS
-      ? `whatsapp://send?phone=${WHATSAPP_NUMBER}&text=${encodedMessage}`
-      : `https://wa.me/${WHATSAPP_NUMBER}?text=${encodedMessage}`
-
-    if (isIOS) {
-      window.location.href = whatsappUrl
-    } else {
-      window.open(whatsappUrl, "_blank", "noopener,noreferrer")
-    }
-
+  const selectPickupDay = (day: { label: string; iso: string }) => {
+    setSelectedDay(day)
     setShowPickupModal(false)
+    setPaymentView("choose")
+    setMpError(null)
+    setShowPaymentModal(true)
+  }
+
+  const closePaymentModal = () => {
+    setShowPaymentModal(false)
+    setPaymentView("choose")
+    setMpError(null)
+  }
+
+  const handleMercadoPago = async () => {
+    if (!selectedDay) return
+    setMpLoading(true)
+    setMpError(null)
+
+    const order = buildOrder(selectedDay)
+    sessionStorage.setItem("pendingOrder", JSON.stringify(order))
+
+    try {
+      const res = await fetch("/api/mercadopago/preference", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          items: order.items.map((item) => ({
+            title: item.nombre,
+            quantity: item.cantidad,
+            unit_price: item.precio,
+          })),
+        }),
+      })
+
+      const data = await res.json()
+      if (!res.ok || !data.initPoint) {
+        throw new Error(data.error || "No pudimos iniciar el pago")
+      }
+
+      window.location.href = data.initPoint
+    } catch {
+      setMpError("No pudimos conectar con Mercado Pago. Probá de nuevo o elegí transferencia bancaria.")
+      setMpLoading(false)
+    }
+  }
+
+  const handleTransferContinue = () => {
+    if (!selectedDay) return
+    const order = buildOrder(selectedDay)
+    const message = buildPedidoMessage(order, { metodoPago: "Transferencia bancaria" })
+    openWhatsApp(message)
+    closePaymentModal()
   }
 
   return (
@@ -404,13 +441,87 @@ export default function ViaCosenzaLandingPage() {
                 {pickupDays.map((day) => (
                   <Button
                     key={day.iso}
-                    onClick={() => confirmPickupDay(day)}
+                    onClick={() => selectPickupDay(day)}
                     className="w-full bg-[#5E7361] text-white hover:bg-[#5E7361]/90 font-heading font-bold py-6 capitalize"
                   >
                     {day.label}
                   </Button>
                 ))}
               </div>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {/* Modal: método de pago */}
+      {showPaymentModal && selectedDay && (
+        <div className="fixed inset-0 bg-black/50 z-[60] flex items-center justify-center p-4">
+          <Card className="w-full max-w-md border-[#5E7361]">
+            <CardContent className="p-6">
+              <div className="flex justify-end mb-2">
+                <Button onClick={closePaymentModal} variant="ghost" size="sm" className="text-[#21362C]">
+                  ✕
+                </Button>
+              </div>
+
+              {paymentView === "choose" ? (
+                <>
+                  <h3 className="text-2xl font-heading font-bold text-[#5E7361] text-center mb-2">¿Cómo pagás?</h3>
+                  <p className="text-center text-sm text-[#21362C] font-body mb-6 capitalize">
+                    Retirás el {selectedDay.label.toLowerCase()} en Belgrano, CABA
+                  </p>
+                  {mpError && <p className="text-red-600 text-sm text-center mb-4 font-body">{mpError}</p>}
+                  <div className="space-y-3">
+                    <Button
+                      onClick={handleMercadoPago}
+                      disabled={mpLoading}
+                      className="w-full bg-[#009EE3] text-white hover:bg-[#009EE3]/90 font-heading font-bold py-6"
+                    >
+                      {mpLoading ? "Conectando con Mercado Pago..." : "Pagar con Mercado Pago"}
+                    </Button>
+                    <Button
+                      onClick={() => setPaymentView("transfer")}
+                      disabled={mpLoading}
+                      className="w-full bg-[#5E7361] text-white hover:bg-[#5E7361]/90 font-heading font-bold py-6"
+                    >
+                      Transferencia bancaria
+                    </Button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <h3 className="text-2xl font-heading font-bold text-[#5E7361] text-center mb-4">
+                    Transferencia bancaria
+                  </h3>
+                  <div className="bg-[#F2F1EF] rounded-lg p-4 mb-4 font-body text-sm text-[#21362C] space-y-1">
+                    <p>
+                      <span className="font-bold">Alias:</span> {BANK_TRANSFER.alias}
+                    </p>
+                    <p>
+                      <span className="font-bold">Titular:</span> {BANK_TRANSFER.titular}
+                    </p>
+                  </div>
+                  <p className="text-sm text-[#21362C] font-body mb-6">
+                    Hacé la transferencia por ${getTotalPrice().toLocaleString("es-AR")} y adjuntá el comprobante en
+                    el chat de WhatsApp que se abre a continuación.
+                  </p>
+                  <div className="space-y-3">
+                    <Button
+                      onClick={handleTransferContinue}
+                      className="w-full bg-[#5E7361] text-white hover:bg-[#5E7361]/90 font-heading font-bold py-6"
+                    >
+                      Continuar a WhatsApp
+                    </Button>
+                    <Button
+                      onClick={() => setPaymentView("choose")}
+                      variant="outline"
+                      className="w-full border-[#5E7361] text-[#5E7361] hover:bg-[#5E7361]/10 font-heading font-bold"
+                    >
+                      Volver
+                    </Button>
+                  </div>
+                </>
+              )}
             </CardContent>
           </Card>
         </div>
