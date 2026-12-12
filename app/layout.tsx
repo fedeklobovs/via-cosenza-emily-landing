@@ -11,18 +11,22 @@ export const metadata: Metadata = {
   generator: "v0.app",
   icons: {
     icon: "/favicon.png",
-    apple: "/favicon.png",
+    apple: "/apple-icon.png",
   },
   openGraph: {
     title: "Vía Cosenza by Emily Amandio — Edición de Fiestas",
     description:
       "Chocolates y dulces navideños de la colaboración Vía Cosenza x Emily Amandio. Coordiná tu pedido por WhatsApp.",
+    url: "https://emily.viacosenza.com.ar",
+    siteName: "Vía Cosenza by Emily Amandio",
+    locale: "es_AR",
+    type: "website",
     images: [
       {
-        url: "/hero-box.jpg",
+        url: "/og-image.jpg",
         width: 1200,
         height: 630,
-        alt: "Vía Cosenza by Emily Amandio",
+        alt: "Vía Cosenza by Emily Amandio — Edición de Fiestas",
       },
     ],
   },
@@ -31,7 +35,7 @@ export const metadata: Metadata = {
     title: "Vía Cosenza by Emily Amandio — Edición de Fiestas",
     description:
       "Chocolates y dulces navideños de la colaboración Vía Cosenza x Emily Amandio.",
-    images: ["/hero-box.jpg"],
+    images: ["/og-image.jpg"],
   },
 }
 
