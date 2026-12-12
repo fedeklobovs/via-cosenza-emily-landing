@@ -515,7 +515,7 @@ export default function ViaCosenzaLandingPage() {
                       onClick={chooseRetiro}
                       className="w-full bg-[#5E7361] text-white hover:bg-[#5E7361]/90 font-heading font-bold py-6 flex items-center justify-center gap-2"
                     >
-                      <MapPin className="w-4 h-4" /> Retiro
+                      <MapPin className="w-4 h-4" /> Punto de retiro
                     </Button>
                     <Button
                       onClick={chooseEnvio}
