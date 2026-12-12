@@ -11,15 +11,44 @@ export const BANK_TRANSFER = {
 
 export const DELIVERY_COST = 12000
 
-export const PICKUP_ADDRESS = "Báez 650, Belgrano"
-export const PICKUP_HOURS = "17 a 21 hs"
 export const PICKUP_PHONE_DISPLAY = "11 6190-6895"
 
-export const PICKUP_DAYS: { label: string; iso: string }[] = [
-  { label: "Miércoles 16 de diciembre", iso: "2026-12-16" },
-  { label: "Jueves 17 de diciembre", iso: "2026-12-17" },
-  { label: "Viernes 18 de diciembre", iso: "2026-12-18" },
-  { label: "Sábado 19 de diciembre", iso: "2026-12-19" },
+export interface PickupDay {
+  label: string
+  iso: string
+  hours: string
+}
+
+export interface PickupPoint {
+  id: string
+  nombre: string
+  direccion: string
+  phoneNote?: string
+  days: PickupDay[]
+}
+
+export const PICKUP_POINTS: PickupPoint[] = [
+  {
+    id: "belgrano",
+    nombre: "Retiro en Belgrano",
+    direccion: "Báez 650, Belgrano",
+    phoneNote: `Al llegar, avisá por celular al ${PICKUP_PHONE_DISPLAY}`,
+    days: [
+      { label: "Miércoles 16 de diciembre", iso: "2026-12-16", hours: "17 a 21 hs" },
+      { label: "Jueves 17 de diciembre", iso: "2026-12-17", hours: "17 a 21 hs" },
+      { label: "Viernes 18 de diciembre", iso: "2026-12-18", hours: "17 a 21 hs" },
+      { label: "Sábado 19 de diciembre", iso: "2026-12-19", hours: "17 a 21 hs" },
+    ],
+  },
+  {
+    id: "hurlingham",
+    nombre: "Retiro en Hurlingham",
+    direccion: "Manuel Ocampo 1914, Hurlingham",
+    days: [
+      { label: "Sábado 19 de diciembre", iso: "2026-12-19", hours: "14 a 19 hs" },
+      { label: "Miércoles 23 de diciembre", iso: "2026-12-23", hours: "14 a 19 hs" },
+    ],
+  },
 ]
 
 export const DELIVERY_HOURS = "9 a 18 hs"
