@@ -20,6 +20,7 @@ import {
   type PickupPoint,
 } from "@/lib/constants"
 import { buildPedidoMessage, openWhatsApp, type OrderSummary } from "@/lib/whatsapp"
+import { trackOrder } from "@/lib/tracking"
 
 type Category = "Edición de Fiestas"
 
@@ -291,6 +292,7 @@ export default function ViaCosenzaLandingPage() {
     if (!selectedDay || !deliveryMode) return
     const order = buildOrder()
     const message = buildPedidoMessage(order, { metodoPago: "Transferencia bancaria" })
+    trackOrder(order, { metodoPago: "Transferencia bancaria", estadoPago: "Pendiente de comprobante" })
     openWhatsApp(message)
     closeModal()
   }

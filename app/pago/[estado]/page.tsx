@@ -5,6 +5,7 @@ import { useParams, useSearchParams } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { buildPedidoMessage, openWhatsApp, type OrderSummary } from "@/lib/whatsapp"
+import { trackOrder } from "@/lib/tracking"
 
 const COPY = {
   exito: {
@@ -29,6 +30,7 @@ export default function PagoEstadoPage() {
   const searchParams = useSearchParams()
   const [order, setOrder] = useState<OrderSummary | null>(null)
   const [redirected, setRedirected] = useState(false)
+  const [tracked, setTracked] = useState(false)
 
   const estado = (params.estado in COPY ? params.estado : "rechazado") as keyof typeof COPY
   const paymentId = searchParams.get("payment_id") ?? searchParams.get("collection_id") ?? undefined
@@ -37,6 +39,17 @@ export default function PagoEstadoPage() {
     const raw = sessionStorage.getItem("pendingOrder")
     if (raw) setOrder(JSON.parse(raw))
   }, [])
+
+  useEffect(() => {
+    if (order && !tracked) {
+      trackOrder(order, {
+        metodoPago: "Mercado Pago",
+        estadoPago: estado === "exito" ? "Aprobado" : estado === "pendiente" ? "Pendiente" : "Rechazado",
+        pagoId: paymentId,
+      })
+      setTracked(true)
+    }
+  }, [order, tracked, estado, paymentId])
 
   const continuarWhatsApp = () => {
     if (!order) return
