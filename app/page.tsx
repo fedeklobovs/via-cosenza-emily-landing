@@ -3,7 +3,7 @@
 import { useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
-import { ShoppingCart, Plus, Minus, MapPin, Clock, Truck } from "lucide-react"
+import { ShoppingCart, Plus, Minus, MapPin, Clock, Truck, ChevronLeft, ChevronRight } from "lucide-react"
 import Image from "next/image"
 import {
   BANK_TRANSFER,
@@ -42,7 +42,7 @@ const products: Product[] = [
     descripcion:
       "Incluye 3 unidades de tabletas de chocolate bañadas, decoradas con figuras de chocolate blanco coloreadas.\nSabores: crema de pistacho (Grinch), crema de almendras (Árbol de Navidad) y crema de yogur y frutilla (Bastón de azúcar).",
     precio: 45000,
-    imagenes: ["/products/caja-tabletas.jpg", "/products/caja-tabletas-2.jpg", "/products/caja-tabletas-3.jpg"],
+    imagenes: ["/products/caja-tabletas.jpg", "/products/caja-tabletas-3.jpg"],
   },
   {
     id: 2,
@@ -51,7 +51,7 @@ const products: Product[] = [
     descripcion:
       "Incluye seis unidades de alfajores, dos de cada sabor, decorados con figuras de chocolate blanco coloreadas.\nSabores: cacao, crema de chocolate y corazón de toffee / almendras, dulce de leche y corazón de frutos rojos / pistacho, crema de pistacho y corazón de cítricos.",
     precio: 29500,
-    imagenes: ["/products/caja-alfajores.jpg", "/products/caja-alfajores-2.jpg", "/products/caja-alfajores-3.jpg"],
+    imagenes: ["/products/caja-alfajores.jpg", "/products/caja-alfajores-3.jpg"],
   },
   {
     id: 3,
@@ -60,7 +60,7 @@ const products: Product[] = [
     descripcion: "Almendras caramelizadas bañadas en chocolate blanco.",
     precio: 20000,
     porciones: "120 gr",
-    imagenes: ["/products/caja-grajeas.jpg"],
+    imagenes: ["/products/caja-grajeas.jpg", "/products/caja-grajeas-2.jpg"],
   },
   {
     id: 4,
@@ -68,7 +68,7 @@ const products: Product[] = [
     categoria: "Edición de Fiestas",
     descripcion: "Pochoclos caramelizados bañados en chocolate con leche y chocolate blanco de colores.",
     precio: 9000,
-    imagenes: ["/products/caja-pochoclos.jpg"],
+    imagenes: ["/products/caja-pochoclos.jpg", "/products/caja-pochoclos-2.jpg"],
   },
 ]
 
@@ -89,7 +89,7 @@ function ProductImages({ images, alt }: { images: string[]; alt: string }) {
   }
 
   return (
-    <div className="relative h-56 w-full overflow-hidden bg-[#D9D8D6]">
+    <div className="group relative h-56 w-full overflow-hidden bg-[#D9D8D6]">
       <div
         ref={scrollRef}
         onScroll={handleScroll}
@@ -102,19 +102,41 @@ function ProductImages({ images, alt }: { images: string[]; alt: string }) {
         ))}
       </div>
       {images.length > 1 && (
-        <div className="absolute bottom-2 left-1/2 flex -translate-x-1/2 gap-1.5">
-          {images.map((src, i) => (
+        <>
+          {active > 0 && (
             <button
-              key={src}
               type="button"
-              onClick={() => goTo(i)}
-              aria-label={`Ver imagen ${i + 1} de ${alt}`}
-              className={`h-1.5 rounded-full transition-all ${
-                i === active ? "w-4 bg-white" : "w-1.5 bg-white/60"
-              }`}
-            />
-          ))}
-        </div>
+              onClick={() => goTo(active - 1)}
+              aria-label="Imagen anterior"
+              className="absolute left-2 top-1/2 hidden h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-black/15 text-white opacity-0 backdrop-blur-sm transition-opacity duration-200 hover:bg-black/30 group-hover:opacity-100 md:flex"
+            >
+              <ChevronLeft className="h-5 w-5" />
+            </button>
+          )}
+          {active < images.length - 1 && (
+            <button
+              type="button"
+              onClick={() => goTo(active + 1)}
+              aria-label="Imagen siguiente"
+              className="absolute right-2 top-1/2 hidden h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-black/15 text-white opacity-0 backdrop-blur-sm transition-opacity duration-200 hover:bg-black/30 group-hover:opacity-100 md:flex"
+            >
+              <ChevronRight className="h-5 w-5" />
+            </button>
+          )}
+          <div className="absolute bottom-2 left-1/2 flex -translate-x-1/2 gap-1.5">
+            {images.map((src, i) => (
+              <button
+                key={src}
+                type="button"
+                onClick={() => goTo(i)}
+                aria-label={`Ver imagen ${i + 1} de ${alt}`}
+                className={`h-1.5 rounded-full transition-all ${
+                  i === active ? "w-4 bg-white" : "w-1.5 bg-white/60"
+                }`}
+              />
+            ))}
+          </div>
+        </>
       )}
     </div>
   )
