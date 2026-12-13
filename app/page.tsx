@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { ShoppingCart, Plus, Minus, MapPin, Clock, Truck } from "lucide-react"
@@ -31,7 +31,7 @@ interface Product {
   descripcion: string
   precio: number
   porciones?: string
-  imagen: string
+  imagenes: string[]
 }
 
 const products: Product[] = [
@@ -40,9 +40,9 @@ const products: Product[] = [
     nombre: "Degustación de Tabletas",
     categoria: "Edición de Fiestas",
     descripcion:
-      "Incluye 3 unidades de tabletas de chocolate bañadas de 155 gr cada una, decoradas con figuras de chocolate blanco coloreadas.\nSabores: crema de pistacho (Grinch), crema de almendras (Árbol de Navidad) y crema de yogur y frutilla (Bastón de azúcar).",
+      "Incluye 3 unidades de tabletas de chocolate bañadas, decoradas con figuras de chocolate blanco coloreadas.\nSabores: crema de pistacho (Grinch), crema de almendras (Árbol de Navidad) y crema de yogur y frutilla (Bastón de azúcar).",
     precio: 45000,
-    imagen: "/products/caja-tabletas.jpg",
+    imagenes: ["/products/caja-tabletas.jpg", "/products/caja-tabletas-2.jpg", "/products/caja-tabletas-3.jpg"],
   },
   {
     id: 2,
@@ -51,7 +51,7 @@ const products: Product[] = [
     descripcion:
       "Incluye seis unidades de alfajores, dos de cada sabor, decorados con figuras de chocolate blanco coloreadas.\nSabores: cacao, crema de chocolate y corazón de toffee / almendras, dulce de leche y corazón de frutos rojos / pistacho, crema de pistacho y corazón de cítricos.",
     precio: 29500,
-    imagen: "/products/caja-alfajores.jpg",
+    imagenes: ["/products/caja-alfajores.jpg"],
   },
   {
     id: 3,
@@ -60,7 +60,7 @@ const products: Product[] = [
     descripcion: "Almendras caramelizadas bañadas en chocolate blanco.",
     precio: 20000,
     porciones: "120 gr",
-    imagen: "/products/caja-grajeas.jpg",
+    imagenes: ["/products/caja-grajeas.jpg"],
   },
   {
     id: 4,
@@ -68,9 +68,57 @@ const products: Product[] = [
     categoria: "Edición de Fiestas",
     descripcion: "Pochoclos caramelizados bañados en chocolate con leche y chocolate blanco de colores.",
     precio: 9000,
-    imagen: "/products/caja-pochoclos.jpg",
+    imagenes: ["/products/caja-pochoclos.jpg"],
   },
 ]
+
+function ProductImages({ images, alt }: { images: string[]; alt: string }) {
+  const [active, setActive] = useState(0)
+  const scrollRef = useRef<HTMLDivElement>(null)
+
+  const handleScroll = () => {
+    const el = scrollRef.current
+    if (!el || el.clientWidth === 0) return
+    setActive(Math.round(el.scrollLeft / el.clientWidth))
+  }
+
+  const goTo = (index: number) => {
+    const el = scrollRef.current
+    if (!el) return
+    el.scrollTo({ left: index * el.clientWidth, behavior: "smooth" })
+  }
+
+  return (
+    <div className="relative h-56 w-full overflow-hidden bg-[#D9D8D6]">
+      <div
+        ref={scrollRef}
+        onScroll={handleScroll}
+        className="flex h-full w-full snap-x snap-mandatory overflow-x-auto scroll-smooth [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        {images.map((src, i) => (
+          <div key={src} className="relative h-full w-full flex-none snap-center">
+            <Image src={src} alt={`${alt} ${i + 1}`} fill className="object-cover" />
+          </div>
+        ))}
+      </div>
+      {images.length > 1 && (
+        <div className="absolute bottom-2 left-1/2 flex -translate-x-1/2 gap-1.5">
+          {images.map((src, i) => (
+            <button
+              key={src}
+              type="button"
+              onClick={() => goTo(i)}
+              aria-label={`Ver imagen ${i + 1} de ${alt}`}
+              className={`h-1.5 rounded-full transition-all ${
+                i === active ? "w-4 bg-white" : "w-1.5 bg-white/60"
+              }`}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
 
 type DeliveryMode = "retiro" | "envio"
 type ModalStep =
@@ -360,14 +408,7 @@ export default function ViaCosenzaLandingPage() {
                 key={product.id}
                 className="overflow-hidden border-[#5E7361]/20 hover:shadow-lg transition-shadow flex flex-col"
               >
-                <div className="relative h-56 w-full overflow-hidden bg-[#D9D8D6]">
-                  <Image
-                    src={product.imagen || "/placeholder.svg"}
-                    alt={product.nombre}
-                    fill
-                    className="object-cover hover:scale-105 transition-transform duration-300"
-                  />
-                </div>
+                <ProductImages images={product.imagenes} alt={product.nombre} />
                 <CardContent className="p-6 flex flex-col flex-grow">
                   <div className="flex-grow">
                     <h3 className="text-base font-heading font-bold text-[#5E7361] uppercase tracking-wide mb-2 leading-tight">
