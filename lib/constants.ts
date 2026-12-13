@@ -1,5 +1,5 @@
-export const WHATSAPP_NUMBER = "5491161906895"
-export const WHATSAPP_DISPLAY = "+54 9 11 6190-6895"
+export const WHATSAPP_NUMBER = "5491158418919"
+export const WHATSAPP_DISPLAY = "+54 9 11 5841-8919"
 export const TUCAN_URL = "https://pedir.tucan.la/menu/ViaCosenza"
 export const INSTAGRAM_URL = "https://www.instagram.com/viacosenza/"
 
@@ -11,7 +11,7 @@ export const BANK_TRANSFER = {
 
 export const DELIVERY_COST = 12000
 
-export const PICKUP_PHONE_DISPLAY = "11 6190-6895"
+export const PICKUP_PHONE_DISPLAY = "11 5841-8919"
 
 export interface PickupDay {
   label: string
