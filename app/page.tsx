@@ -51,7 +51,7 @@ const products: Product[] = [
     descripcion:
       "Incluye seis unidades de alfajores, dos de cada sabor, decorados con figuras de chocolate blanco coloreadas.\nSabores: cacao, crema de chocolate y corazón de toffee / almendras, dulce de leche y corazón de frutos rojos / pistacho, crema de pistacho y corazón de cítricos.",
     precio: 29500,
-    imagenes: ["/products/caja-alfajores.jpg"],
+    imagenes: ["/products/caja-alfajores.jpg", "/products/caja-alfajores-2.jpg", "/products/caja-alfajores-3.jpg"],
   },
   {
     id: 3,
