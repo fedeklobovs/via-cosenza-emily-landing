@@ -329,6 +329,7 @@ export default function ViaCosenzaLandingPage() {
 
     const order = buildOrder()
     sessionStorage.setItem("pendingOrder", JSON.stringify(order))
+    trackOrder(order, { metodoPago: "Mercado Pago", estadoPago: "Pendiente de pago (checkout iniciado)" })
 
     const items = order.items.map((item) => ({
       title: item.nombre,
