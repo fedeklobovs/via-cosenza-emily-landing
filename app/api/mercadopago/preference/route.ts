@@ -14,12 +14,20 @@ export async function POST(request: NextRequest) {
 
   const body = await request.json()
   const items = body?.items as PreferenceItem[] | undefined
+  const order = body?.order
 
   if (!Array.isArray(items) || items.length === 0) {
     return NextResponse.json({ error: "El carrito está vacío." }, { status: 400 })
   }
 
   const origin = request.headers.get("origin") ?? new URL(request.url).origin
+
+  // Codificamos el pedido en la URL de retorno para no depender de que el navegador
+  // conserve el sessionStorage durante el ida y vuelta a Mercado Pago (falla en algunos
+  // navegadores/apps móviles y dejaba el pedido sin poder continuar a WhatsApp).
+  const orderParam = order
+    ? `?o=${encodeURIComponent(Buffer.from(JSON.stringify(order), "utf-8").toString("base64"))}`
+    : ""
 
   const mpResponse = await fetch("https://api.mercadopago.com/checkout/preferences", {
     method: "POST",
@@ -35,9 +43,9 @@ export async function POST(request: NextRequest) {
         currency_id: "ARS",
       })),
       back_urls: {
-        success: `${origin}/pago/exito`,
-        pending: `${origin}/pago/pendiente`,
-        failure: `${origin}/pago/rechazado`,
+        success: `${origin}/pago/exito${orderParam}`,
+        pending: `${origin}/pago/pendiente${orderParam}`,
+        failure: `${origin}/pago/rechazado${orderParam}`,
       },
       auto_return: "approved",
     }),
