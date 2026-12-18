@@ -169,6 +169,13 @@ export default function ViaCosenzaLandingPage() {
   const [mpLoading, setMpLoading] = useState(false)
   const [mpError, setMpError] = useState<string | null>(null)
 
+  const todayIso = new Date().toLocaleDateString("en-CA", { timeZone: "America/Argentina/Buenos_Aires" })
+  const visiblePickupPoints = PICKUP_POINTS.map((point) => ({
+    ...point,
+    days: point.days.filter((day) => day.iso >= todayIso),
+  })).filter((point) => point.days.length > 0)
+  const visibleDeliveryZones = DELIVERY_ZONES.filter((zone) => zone.iso >= todayIso)
+
   const addToCart = (productId: number) => {
     setCart((prev) => {
       const newCart = new Map(prev)
@@ -344,7 +351,7 @@ export default function ViaCosenzaLandingPage() {
       const res = await fetch("/api/mercadopago/preference", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ items }),
+        body: JSON.stringify({ items, order }),
       })
 
       const data = await res.json()
@@ -602,7 +609,7 @@ export default function ViaCosenzaLandingPage() {
                     Elegí el punto de retiro
                   </h3>
                   <div className="space-y-3">
-                    {PICKUP_POINTS.map((point) => (
+                    {visiblePickupPoints.map((point) => (
                       <button
                         key={point.id}
                         onClick={() => selectPickupPoint(point)}
@@ -672,7 +679,7 @@ export default function ViaCosenzaLandingPage() {
                     <Clock className="w-4 h-4" /> Horario de entrega: {DELIVERY_HOURS}
                   </p>
                   <div className="space-y-4">
-                    {DELIVERY_ZONES.map((zone) => (
+                    {visibleDeliveryZones.map((zone) => (
                       <button
                         key={zone.zona}
                         onClick={() => selectZone(zone)}
@@ -845,7 +852,7 @@ export default function ViaCosenzaLandingPage() {
             <div className="grid sm:grid-cols-2 gap-8 text-left font-body text-sm">
               <div className="space-y-4">
                 <h4 className="font-heading font-bold uppercase mb-1 text-base">Puntos de retiro</h4>
-                {PICKUP_POINTS.map((point) => (
+                {visiblePickupPoints.map((point) => (
                   <div key={point.id}>
                     <p className="font-bold">{point.nombre}</p>
                     <p>{point.direccion}</p>
@@ -869,7 +876,7 @@ export default function ViaCosenzaLandingPage() {
                 <p>Costo fijo: ${DELIVERY_COST.toLocaleString("es-AR")}</p>
                 <p>Horario: {DELIVERY_HOURS}</p>
                 <ul className="space-y-1 pt-1">
-                  {DELIVERY_ZONES.map((zone) => (
+                  {visibleDeliveryZones.map((zone) => (
                     <li key={zone.zona} className="text-white/80">
                       <span className="font-bold text-white">
                         Zona {zone.zona} — {zone.diaLabel}:

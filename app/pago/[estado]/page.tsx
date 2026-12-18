@@ -36,8 +36,21 @@ export default function PagoEstadoPage() {
   const paymentId = searchParams.get("payment_id") ?? searchParams.get("collection_id") ?? undefined
 
   useEffect(() => {
+    const encoded = searchParams.get("o")
+    if (encoded) {
+      try {
+        const binary = atob(encoded)
+        const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0))
+        const json = new TextDecoder().decode(bytes)
+        setOrder(JSON.parse(json))
+        return
+      } catch {
+        // si falla la decodificación, probamos con sessionStorage
+      }
+    }
     const raw = sessionStorage.getItem("pendingOrder")
     if (raw) setOrder(JSON.parse(raw))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   useEffect(() => {
