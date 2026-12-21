@@ -34,10 +34,9 @@ export const PICKUP_POINTS: PickupPoint[] = [
     direccion: "Báez 650, Belgrano",
     phoneNote: `Al llegar, avisá por celular al ${PICKUP_PHONE_DISPLAY}`,
     days: [
-      { label: "Miércoles 16 de diciembre", iso: "2026-12-16", hours: "17 a 21 hs" },
-      { label: "Jueves 17 de diciembre", iso: "2026-12-17", hours: "17 a 21 hs" },
-      { label: "Viernes 18 de diciembre", iso: "2026-12-18", hours: "17 a 21 hs" },
-      { label: "Sábado 19 de diciembre", iso: "2026-12-19", hours: "17 a 21 hs" },
+      { label: "Lunes 21 de diciembre", iso: "2026-12-21", hours: "17 a 20 hs" },
+      { label: "Martes 22 de diciembre", iso: "2026-12-22", hours: "17 a 20 hs" },
+      { label: "Miércoles 23 de diciembre", iso: "2026-12-23", hours: "17 a 20 hs" },
     ],
   },
   {
